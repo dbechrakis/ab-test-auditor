@@ -1,0 +1,54 @@
+# ab-test-auditor
+
+An agent skill that audits an A/B test from a CSV. It checks whether the experiment can be trusted before anyone reads the lift.
+
+It runs five things:
+
+- **Sample ratio check.** Did the split match the plan?
+- **Covariate balance.** Do treated and control users look alike before the treatment?
+- **Raw and adjusted effect.** The plain difference next to a covariate-adjusted one, with confidence intervals.
+- **Power planner.** Users needed for a given lift, or the smallest lift a given sample can detect.
+- **Peeking simulation.** How fast false positives grow when a test is checked every day, and which stopping rules keep them in check.
+
+The agent runs the scripts and explains the output. It never computes the statistics itself.
+
+## Install
+
+Copy the `ab-test-auditor` folder into your agent's skills directory. You need Python 3.11 or newer with numpy, pandas and scipy.
+
+## Try it
+
+```
+python scripts/audit.py --csv examples/example.csv --treatment-col treatment --outcome-col converted --covariates prior_visits,age
+```
+
+On the synthetic example, the raw effect is +2.68 points (95% CI 1.43 to 3.92). Adjusted for prior visits and age it drops to +1.34 points (0.11 to 2.57). The balance check shows why: treated users had many more prior visits (SMD 0.44), because assignment in this fake test leaned on that variable. The sample ratio p-value is 0.008, which does not cross the 0.001 alarm line but is worth a look.
+
+```
+python scripts/peeking.py --baseline-rate 0.05 --n-per-arm 20000 --looks 5,20
+```
+
+With no true effect, checking at every one of 20 looks and stopping at the first significant result gives a false positive rate near 25%. The Pocock and O'Brien-Fleming boundaries stay near the planned 5%.
+
+## Scripts
+
+| Script | Purpose |
+|---|---|
+| `scripts/audit.py` | Sample ratio, balance and effect in one call |
+| `scripts/srm.py` | Sample ratio mismatch check |
+| `scripts/balance.py` | Standardized mean differences with FDR-corrected p-values |
+| `scripts/effect.py` | Raw and covariate-adjusted effect |
+| `scripts/power.py` | Sample size and minimum detectable effect |
+| `scripts/peeking.py` | Simulation of repeated looks |
+
+Every script prints JSON and exits with code 2 and a one-line error when the input is wrong.
+
+## Scope
+
+Binary treatment, independent units, pre-treatment covariates. Power and peeking tools assume a binary outcome. The full list of limits is in `SKILL.md`.
+
+The methods are a trimmed, generalized version of the validation layer in [uplift-analyzer](https://github.com/dbechrakis/uplift-analyzer), which applies them to the Criteo uplift dataset. This skill ships no data and needs no network.
+
+## License
+
+MIT. See `LICENSE`.

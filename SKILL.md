@@ -1,0 +1,85 @@
+---
+name: ab-test-auditor
+description: Audit an A/B test or randomized experiment from a CSV. Runs sample ratio, covariate balance, raw versus covariate-adjusted effect, sample size planning and a peeking simulation, using scripts so the numbers are computed and never guessed.
+---
+
+# AB Test Auditor
+
+Use this skill when someone has results from an A/B test or any randomized experiment and wants to know whether they can trust them. It also covers planning: how many users a test needs, and what happens to false positives when people check results every day.
+
+The statistics live in the scripts. Your job is to run them, read the output, and explain it in plain language.
+
+## Rules for the agent
+
+1. Never compute a statistic yourself. Run the script and quote its output.
+2. Report every effect with its confidence interval, not only the point estimate.
+3. State the limits next to each claim. If a check fails or the data does not fit the assumptions below, say so before giving any conclusion.
+4. Do not call a result significant because a p-value is small. Check the sample ratio and the balance first. A broken assignment makes the effect meaningless.
+5. Ask the user which columns are the treatment, the outcome and the covariates. Do not guess.
+
+## Requirements
+
+Python 3.11 or newer with numpy, pandas and scipy. The skill does not install anything. If an import fails, tell the user which package is missing and let them install it.
+
+## Input
+
+One CSV file, one row per user (or per randomization unit).
+
+- A treatment column containing only 1 (treated) and 0 (control).
+- A numeric outcome column. Binary (0/1) or continuous both work for the effect check.
+- Optional numeric covariates measured before the treatment. Encode categories as 0/1 columns first.
+
+Rows with missing values stop the scripts with a clear message. Pass `--dropna` to drop those rows. The output reports how many were dropped.
+
+## Workflow
+
+Run all commands from this skill's folder. Every script prints JSON.
+
+### 1. Audit the experiment you already ran
+
+```
+python scripts/audit.py --csv data.csv --treatment-col treatment --outcome-col converted --covariates prior_visits,age
+```
+
+This runs the sample ratio check, the balance check and the effect estimates together. To run them one at a time use `scripts/srm.py`, `scripts/balance.py` and `scripts/effect.py`. They take the same `--csv` and `--treatment-col` arguments.
+
+Use `--expected-share 0.5` to set the planned share of treated users. The default is 0.5.
+
+### 2. Plan the next test
+
+```
+python scripts/power.py sample-size --baseline-rate 0.05 --relative-lift 0.1
+python scripts/power.py mde --baseline-rate 0.05 --n-total 40000
+```
+
+`sample-size` returns the users needed to detect a lift. `mde` returns the smallest lift a given sample can detect. Both are for conversion-rate (binary) outcomes. The defaults are alpha 0.05, power 0.8 and a 50/50 split.
+
+### 3. Show what peeking costs
+
+```
+python scripts/peeking.py --baseline-rate 0.05 --n-per-arm 20000 --looks 5,20
+```
+
+This simulates tests with no true effect and checks the result at every look. It compares five rules: one look at the end (`fixed`), a naive check at every look (`peek`), a Bonferroni correction, and the Pocock and O'Brien-Fleming group sequential boundaries. Add `--relative-lift 0.1` to see power instead of false positives. The default seed is 42, so output is reproducible. Change it with `--seed`.
+
+## How to read the output
+
+- **Sample ratio.** The check compares the observed treated share with the planned share. `mismatch: true` at alpha 0.001 means the assignment or the logging is probably broken. Stop and investigate before reading anything else. A p-value between 0.001 and 0.05 is not a failure, but mention it.
+- **Balance.** The standardized mean difference (SMD) shows how far the arms differ on each covariate. Above 0.1 is the usual flag. The FDR column corrects the p-values for testing many covariates. Imbalance in a properly randomized test is rare, so a flag is a reason to look at how users were assigned.
+- **Effect.** The raw effect is the plain difference in means. The adjusted effect controls for the covariates you gave and is computed with a model that lets the covariate effects differ by arm, with robust standard errors. When the two disagree by more than their uncertainty, assignment probably depended on those covariates. Say so, and prefer the adjusted number only when the covariates were measured before the treatment.
+- **Peeking.** With no true effect, a rule that works keeps the rate near alpha. The naive `peek` rule does not. The simulation has Monte Carlo error, reported as `monte_carlo_se_max`.
+
+## Limits to state when relevant
+
+- Treatment must be binary and assigned to individual units. Clustered or network experiments need other methods.
+- Units are assumed independent. Repeated users in several rows break the standard errors.
+- Adjustment is only valid for covariates measured before the treatment. Never adjust for something the treatment can change.
+- The power and peeking tools assume a binary outcome and equal arm sizes in the simulation.
+- The scripts check balance with per-covariate tests only. They do not fit a model that predicts assignment.
+- A significant effect is not automatically a useful one. Report the size of the interval next to the cost or value at stake.
+
+## What this skill touches
+
+It reads only the CSV path the user provides. It does not use the network, run other programs, read environment variables or write files. All output goes to the terminal.
+
+A small synthetic file is in `examples/example.csv` with columns `treatment`, `converted`, `prior_visits` and `age`.
