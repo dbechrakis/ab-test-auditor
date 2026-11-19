@@ -16,6 +16,8 @@ The agent runs the scripts and explains the output. It never computes the statis
 
 Copy the `ab-test-auditor` folder into your agent's skills directory. You need Python 3.11 or newer with numpy, pandas and scipy.
 
+You can also get it from the [Agensi marketplace](https://agensi.io/skills/ab-test-auditor), where it is listed for free and can be loaded straight into a connected agent. The Agensi listing ships a shorter 300-row example file. This repository has the full 5,000-row example used for the numbers below.
+
 ## Try it
 
 ```
