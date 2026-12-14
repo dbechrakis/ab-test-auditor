@@ -1,5 +1,7 @@
 # ab-test-auditor
 
+[![tests](https://github.com/dbechrakis/ab-test-auditor/actions/workflows/tests.yml/badge.svg)](https://github.com/dbechrakis/ab-test-auditor/actions/workflows/tests.yml)
+
 An agent skill that audits an A/B test from a CSV. It checks whether the experiment can be trusted before anyone reads the lift.
 
 It runs five things:
@@ -44,6 +46,8 @@ With no true effect, checking at every one of 20 looks and stopping at the first
 | `scripts/peeking.py` | Simulation of repeated looks |
 
 Every script prints JSON and exits with code 2 and a one-line error when the input is wrong.
+
+25 tests check the statistics against known answers (a fixed boundary of 1.96 at one look, a textbook sample size, bias removed by adjustment) and check that every number quoted above comes from the example file. Run them with `python -m pytest`.
 
 ## Scope
 
