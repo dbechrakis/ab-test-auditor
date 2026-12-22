@@ -49,29 +49,56 @@ def raw_effect(y: np.ndarray, t: np.ndarray, alpha: float = 0.05) -> dict:
     return result
 
 
+COLLINEAR_TOLERANCE = 1e-8
+
+
+def refuse_collinear(x: np.ndarray, t: np.ndarray, names: list[str]) -> None:
+    """Raise if a covariate is constant, or an exact linear combination of earlier ones, within an arm.
+
+    The adjusted model fits separate slopes in each arm, so it has one solution only when the
+    covariates are linearly independent in both. A near-singular matrix does not make numpy raise,
+    it returns wrong numbers, so this is checked before anything is estimated.
+    """
+    for arm, label in ((1, "treated"), (0, "control")):
+        rows = x[t == arm]
+        basis = np.empty((len(rows), 0))
+        for j, name in enumerate(names):
+            if np.ptp(rows[:, j]) == 0:
+                raise ValueError(f"Covariate '{name}' is constant among {label} rows. Remove it.")
+            column = rows[:, j] - rows[:, j].mean()
+            column = column / np.linalg.norm(column)
+            for _ in range(2):  # the second pass removes the rounding error left by the first
+                column = column - basis @ (basis.T @ column)
+            size = np.linalg.norm(column)
+            if size < COLLINEAR_TOLERANCE:
+                raise ValueError(
+                    f"Covariate '{name}' is an exact combination of the covariates before it among {label} rows. "
+                    "Remove it. For a category encoded as 0/1 columns, leave one level out."
+                )
+            basis = np.column_stack([basis, column / size])
+
+
 def adjusted_effect(
-    y: np.ndarray, t: np.ndarray, x: np.ndarray, alpha: float = 0.05
+    y: np.ndarray, t: np.ndarray, x: np.ndarray, alpha: float = 0.05, names: list[str] | None = None
 ) -> dict:
     if not 0 < alpha < 1:
         raise ValueError("alpha must be between 0 and 1")
     y = y.astype(float)
     t = t.astype(float)
     n = len(y)
-    centered = x - x.mean(axis=0)
+    k = 2 + 2 * x.shape[1]
+    if min((t == 1).sum(), (t == 0).sum()) <= x.shape[1] + 1:
+        raise ValueError("Not enough rows in each arm for this many covariates")
+    refuse_collinear(x, t, names or [f"column {j + 1}" for j in range(x.shape[1])])
+    # Rescaling a covariate does not change the effect, and it keeps the solve accurate when units differ widely.
+    centered = (x - x.mean(axis=0)) / x.std(axis=0)
     design = np.column_stack([np.ones(n), t, centered, centered * t[:, None]])
-    k = design.shape[1]
-    if n <= k + 1:
-        raise ValueError("Not enough rows for this many covariates")
-    gram = design.T @ design
-    try:
-        gram_inv = np.linalg.inv(gram)
-    except np.linalg.LinAlgError:
-        raise ValueError("The covariates are collinear. Remove duplicated or constant columns.")
-    beta = gram_inv @ (design.T @ y)
+    q, r = np.linalg.qr(design)
+    r_inv = np.linalg.inv(r)
+    beta = r_inv @ (q.T @ y)
     resid = y - design @ beta
-    weighted = design * resid[:, None]
-    meat = weighted.T @ weighted
-    cov = gram_inv @ meat @ gram_inv * (n / (n - k))
+    weighted = q * resid[:, None]
+    cov = r_inv @ (weighted.T @ weighted) @ r_inv.T * (n / (n - k))
     effect = float(beta[1])
     se = float(np.sqrt(cov[1, 1]))
     z_crit = float(stats.norm.ppf(1 - alpha / 2))
@@ -106,7 +133,7 @@ def analyze(
     y = df[outcome_col].to_numpy()
     result = {"check": "effect", "outcome": outcome_col, "raw": raw_effect(y, t, alpha)}
     if covariates:
-        result["adjusted"] = adjusted_effect(y, t, df[covariates].to_numpy(float), alpha)
+        result["adjusted"] = adjusted_effect(y, t, df[covariates].to_numpy(float), alpha, covariates)
     return result
 
 

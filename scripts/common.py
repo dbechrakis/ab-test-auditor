@@ -59,7 +59,7 @@ def load_frame(path: str, columns: list[str], dropna: bool = False) -> tuple[pd.
         fail("The CSV has no rows")
     non_numeric = [c for c in columns if not pd.api.types.is_numeric_dtype(df[c])]
     if non_numeric:
-        fail(f"Columns must be numeric: {non_numeric}. Encode categories as 0/1 columns first.")
+        fail(f"Columns must be numeric: {non_numeric}. Encode categories as 0/1 columns first, leaving one level out.")
     rows_missing = int(df.isna().any(axis=1).sum())
     if rows_missing and not dropna:
         fail(f"{rows_missing} rows have missing values in the used columns. Fix them or pass --dropna.")

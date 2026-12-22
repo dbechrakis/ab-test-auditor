@@ -47,7 +47,7 @@ With no true effect, checking at every one of 20 looks and stopping at the first
 
 Every script prints JSON and exits with code 2 and a one-line error when the input is wrong.
 
-25 tests check the statistics against known answers (a fixed boundary of 1.96 at one look, a textbook sample size, bias removed by adjustment) and check that every number quoted above comes from the example file. Run them with `python -m pytest`.
+68 tests check the statistics against known answers (a fixed boundary of 1.96 at one look, a textbook sample size, bias removed by adjustment) and check that every number quoted above comes from the example file. Run them with `python -m pytest`.
 
 ## Scope
 

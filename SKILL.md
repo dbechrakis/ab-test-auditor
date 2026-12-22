@@ -27,7 +27,7 @@ One CSV file, one row per user (or per randomization unit).
 
 - A treatment column containing only 1 (treated) and 0 (control).
 - A numeric outcome column. Binary (0/1) or continuous both work for the effect check.
-- Optional numeric covariates measured before the treatment. Encode categories as 0/1 columns first.
+- Optional numeric covariates measured before the treatment. Encode categories as 0/1 columns first and leave one level out, because a full set always adds up to 1. A covariate that is constant or an exact combination of the others stops the scripts with its name.
 
 Rows with missing values stop the scripts with a clear message. Pass `--dropna` to drop those rows. The output reports how many were dropped.
 
