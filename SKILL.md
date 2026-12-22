@@ -52,6 +52,14 @@ python scripts/audit.py --csv visits.csv --treatment-col treatment --outcome-col
 
 `max` answers "did the user convert at least once", `sum` is the user's total (orders, revenue) and `mean` is the average over the user's rows. They are different questions, so ask the user which one they mean. Every check then counts users and not rows. The scripts stop if a user has rows in both arms. A covariate is averaged over the user's rows, and any covariate that changes within a user is listed under `covariates_that_vary_within_a_unit`: ask whether it was really measured before the treatment.
 
+For a ratio of totals, such as clicks per page view or revenue per order, name both columns:
+
+```
+python scripts/audit.py --csv sessions.csv --treatment-col treatment --outcome-col clicks --denominator-col page_views --unit-col user_id
+```
+
+The effect is then the difference between the two arms' ratios, with a standard error that counts users (delta method). A user's rows are summed, so leave `--per-unit` out. Ask the user whether the treatment can change the denominator itself. If it can, check that column as an outcome of its own too, because a ratio can rise only because the denominator fell.
+
 Use `--expected-share 0.5` to set the planned share of treated users. The default is 0.5.
 
 ### 2. Plan the next test
@@ -87,7 +95,7 @@ This simulates tests with no true effect and checks the result at every look. It
 
 - Treatment must be binary and assigned to individual units. Tests that assign whole groups (shops, cities) to an arm can use `--unit-col` with the group, but need many groups. Network experiments need other methods.
 - Users are assumed independent. Several rows per user break the standard errors unless you pass `--unit-col`.
-- A ratio of totals, such as clicks divided by page views over all users, is not covered. `--per-unit mean` gives every user the same weight, which is a different number.
+- `--denominator-col` and `--per-unit mean` answer different questions. The first weighs users by how much they did, the second gives every user the same weight.
 - Adjustment is only valid for covariates measured before the treatment. Never adjust for something the treatment can change.
 - The power and peeking tools assume a binary outcome and equal arm sizes in the simulation.
 - The scripts check balance with per-covariate tests only. They do not fit a model that predicts assignment.

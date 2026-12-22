@@ -46,6 +46,14 @@ python scripts/audit.py --csv visits.csv --treatment-col treatment --outcome-col
 
 This matters. In 400 simulated tests with no effect (200 users, 10 visits each), counting visits as users found a "significant" difference in 29% of them. Counting users found one in 5.5%.
 
+### Ratios such as clicks per page view
+
+```
+python scripts/audit.py --csv sessions.csv --treatment-col treatment --outcome-col clicks --denominator-col page_views --unit-col user_id
+```
+
+The standard error comes from the delta method, over users. In simulated tests with no effect (400 users who see 11 pages on average), treating page views as independent found a "significant" difference in 45% of 400 tests. This way found one in 5.3% of 4,000.
+
 | Script | Purpose |
 |---|---|
 | `scripts/audit.py` | Sample ratio, balance and effect in one call, with a verdict: stop, check first, or read the effect |
@@ -57,7 +65,7 @@ This matters. In 400 simulated tests with no effect (200 users, 10 visits each),
 
 Every script prints JSON and exits with code 2 and a one-line error when the input is wrong.
 
-85 tests check the statistics against known answers (a fixed boundary of 1.96 at one look, a textbook sample size, bias removed by adjustment) and check that every number quoted above comes from the example file. Run them with `python -m pytest`.
+93 tests check the statistics against known answers (a fixed boundary of 1.96 at one look, a textbook sample size, bias removed by adjustment) and check that every number quoted above comes from the example file. Run them with `python -m pytest`.
 
 ## Scope
 
