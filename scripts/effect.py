@@ -54,6 +54,26 @@ def raw_effect(y: np.ndarray, t: np.ndarray, alpha: float = 0.05) -> dict:
     return result
 
 
+def linearized_ratio(num: np.ndarray, den: np.ndarray, t: np.ndarray) -> np.ndarray:
+    """One value per user whose mean in each arm is that arm's ratio of totals.
+
+    Users with more page views weigh more in clicks / page views, so the ratio is not a mean over users and
+    its plain standard error is wrong. The variance of these values gives the delta-method standard error.
+    """
+    num, den = num.astype(float), den.astype(float)
+    if (den < 0).any():
+        raise ValueError("The denominator must not be negative")
+    out = np.empty(len(num))
+    for arm in (0, 1):
+        rows = t == arm
+        total = den[rows].sum()
+        if total == 0:
+            raise ValueError("The denominator adds up to zero in one of the arms")
+        ratio = num[rows].sum() / total
+        out[rows] = ratio + (num[rows] - ratio * den[rows]) / den[rows].mean()
+    return out
+
+
 COLLINEAR_TOLERANCE = 1e-8
 
 
@@ -133,10 +153,15 @@ def analyze(
     outcome_col: str,
     covariates: list[str],
     alpha: float = 0.05,
+    denominator_col: str | None = None,
 ) -> dict:
     t = df[treatment_col].to_numpy().astype(int)
     y = df[outcome_col].to_numpy()
-    result = {"check": "effect", "outcome": outcome_col, "raw": raw_effect(y, t, alpha)}
+    outcome = outcome_col
+    if denominator_col:
+        y = linearized_ratio(y, df[denominator_col].to_numpy(), t)
+        outcome = f"total {outcome_col} / total {denominator_col}"
+    result = {"check": "effect", "outcome": outcome, "raw": raw_effect(y, t, alpha)}
     if covariates:
         result["adjusted"] = adjusted_effect(y, t, df[covariates].to_numpy(float), alpha, covariates)
     return result
@@ -151,13 +176,16 @@ def main() -> None:
     parser.add_argument("--alpha", type=float, default=0.05)
     args = parser.parse_args()
     covariates = common.split_columns(args.covariates)
-    df, info = common.load_frame(args.csv, [args.treatment_col, args.outcome_col, *covariates], args.dropna, args.unit_col)
+    outcomes = [c for c in (args.outcome_col, args.denominator_col) if c]
+    df, info = common.load_frame(args.csv, [args.treatment_col, *outcomes, *covariates], args.dropna, args.unit_col)
     common.treatment_array(df, args.treatment_col)
     if args.unit_col:
-        df, units = common.one_row_per_unit(df, args.unit_col, args.treatment_col, args.outcome_col, args.per_unit)
+        df, units = common.one_row_per_unit(
+            df, args.unit_col, args.treatment_col, args.outcome_col, args.per_unit, args.denominator_col
+        )
         info.update(units)
     try:
-        result = analyze(df, args.treatment_col, args.outcome_col, covariates, args.alpha)
+        result = analyze(df, args.treatment_col, args.outcome_col, covariates, args.alpha, args.denominator_col)
     except ValueError as error:
         common.fail(str(error))
     result.update(info)
