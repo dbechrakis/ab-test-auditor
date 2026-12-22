@@ -6,6 +6,7 @@ import common
 from balance import covariate_balance
 from effect import analyze
 from srm import sample_ratio_check
+from verdict import verdict
 
 
 def run_audit(
@@ -23,7 +24,7 @@ def run_audit(
     }
     if covariates:
         result["balance"] = covariate_balance(df, treatment_col, covariates, alpha)
-    return result
+    return {"verdict": verdict(result["srm"], result["effect"], result.get("balance")), **result}
 
 
 def main() -> None:

@@ -41,7 +41,7 @@ Run all commands from this skill's folder. Every script prints JSON.
 python scripts/audit.py --csv data.csv --treatment-col treatment --outcome-col converted --covariates prior_visits,age
 ```
 
-This runs the sample ratio check, the balance check and the effect estimates together. To run them one at a time use `scripts/srm.py`, `scripts/balance.py` and `scripts/effect.py`. They take the same `--csv` and `--treatment-col` arguments.
+This runs the sample ratio check, the balance check and the effect estimates together, and starts with a `verdict`. To run them one at a time use `scripts/srm.py`, `scripts/balance.py` and `scripts/effect.py`. They take the same `--csv` and `--treatment-col` arguments.
 
 Use `--expected-share 0.5` to set the planned share of treated users. The default is 0.5.
 
@@ -64,6 +64,11 @@ This simulates tests with no true effect and checks the result at every look. It
 
 ## How to read the output
 
+- **Verdict.** Lead your answer with it and give its reasons.
+  - `stop`: the assignment or the logging looks broken. Do not present any effect as the result of the test, even though the numbers are in the output.
+  - `check_first`: something is unusual but can happen by chance. Name it, ask the user whether they can explain it, then give the effect with that caveat.
+  - `read_the_effect`: no check raised a flag. Read the estimate named in `effect_to_read`. If `effect_direction` is `inconclusive`, the interval includes zero: say the test did not settle the question, not that there is no effect.
+  - Repeat anything listed under `not_checked`.
 - **Sample ratio.** The check compares the observed treated share with the planned share. `mismatch: true` at alpha 0.001 means the assignment or the logging is probably broken. Stop and investigate before reading anything else. A p-value between 0.001 and 0.05 is not a failure, but mention it.
 - **Balance.** The standardized mean difference (SMD) shows how far the arms differ on each covariate. Above 0.1 is the usual flag. The FDR column corrects the p-values for testing many covariates. Imbalance in a properly randomized test is rare, so a flag is a reason to look at how users were assigned.
 - **Effect.** The raw effect is the plain difference in means. The adjusted effect controls for the covariates you gave and is computed with a model that lets the covariate effects differ by arm, with robust standard errors. When the two disagree by more than their uncertainty, assignment probably depended on those covariates. Say so, and prefer the adjusted number only when the covariates were measured before the treatment.
@@ -76,6 +81,7 @@ This simulates tests with no true effect and checks the result at every look. It
 - Adjustment is only valid for covariates measured before the treatment. Never adjust for something the treatment can change.
 - The power and peeking tools assume a binary outcome and equal arm sizes in the simulation.
 - The scripts check balance with per-covariate tests only. They do not fit a model that predicts assignment.
+- The verdict covers the assignment and the interval only. It does not know whether the test was stopped early, how long it ran or what the change costs.
 - A significant effect is not automatically a useful one. Report the size of the interval next to the cost or value at stake.
 
 ## What this skill touches
