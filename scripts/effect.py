@@ -10,6 +10,9 @@ from scipy import stats
 import common
 
 
+MAX_LOG_LIFT_WIDTH = math.log(1000)  # an interval that spans a factor of 1000 on each side
+
+
 def raw_effect(y: np.ndarray, t: np.ndarray, alpha: float = 0.05) -> dict:
     if not 0 < alpha < 1:
         raise ValueError("alpha must be between 0 and 1")
@@ -43,9 +46,11 @@ def raw_effect(y: np.ndarray, t: np.ndarray, alpha: float = 0.05) -> dict:
     if mean_t > 0 and mean_c > 0:
         ratio = mean_t / mean_c
         se_log = math.sqrt(var_t / (n_t * mean_t**2) + var_c / (n_c * mean_c**2))
-        result["relative_lift"] = ratio - 1
-        result["relative_lift_ci_low"] = ratio * math.exp(-z_crit * se_log) - 1
-        result["relative_lift_ci_high"] = ratio * math.exp(z_crit * se_log) - 1
+        # With a mean close to zero a relative lift says nothing and its interval can overflow, so it is left out.
+        if z_crit * se_log < MAX_LOG_LIFT_WIDTH:
+            result["relative_lift"] = ratio - 1
+            result["relative_lift_ci_low"] = ratio * math.exp(-z_crit * se_log) - 1
+            result["relative_lift_ci_high"] = ratio * math.exp(z_crit * se_log) - 1
     return result
 
 
