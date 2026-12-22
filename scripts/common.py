@@ -43,22 +43,33 @@ def add_per_unit_arg(parser: argparse.ArgumentParser) -> None:
         choices=["sum", "mean", "max"],
         help="With --unit-col: how a user's rows become one outcome. max means 'converted at least once'",
     )
+    parser.add_argument(
+        "--denominator-col",
+        help="For a ratio of totals such as clicks per page view: the column to divide the outcome by",
+    )
 
 
 def one_row_per_unit(
-    df: pd.DataFrame, unit_col: str, treatment_col: str, outcome_col: str | None = None, per_unit: str | None = None
+    df: pd.DataFrame, unit_col: str, treatment_col: str, outcome_col: str | None = None, per_unit: str | None = None,
+    denominator_col: str | None = None,
 ) -> tuple[pd.DataFrame, dict]:
     """Several rows of one user are not independent. Counting them as such makes every interval too narrow."""
+    if denominator_col:
+        if per_unit not in (None, "sum"):
+            fail("--denominator-col divides totals, so a user's rows are always summed. Leave --per-unit out.")
+        per_unit = "sum"
     if outcome_col and not per_unit:
         fail("--unit-col also needs --per-unit sum, mean or max: how should a user's rows become one outcome?")
     groups = df.groupby(unit_col, sort=False)
     crossed = int((groups[treatment_col].nunique() > 1).sum())
     if crossed:
         fail(f"{crossed} user(s) in '{unit_col}' have rows in both arms. Find out why before reading any effect.")
-    covariates = [c for c in df.columns if c not in (unit_col, treatment_col, outcome_col)]
+    covariates = [c for c in df.columns if c not in (unit_col, treatment_col, outcome_col, denominator_col)]
     how = {treatment_col: "first", **{c: "mean" for c in covariates}}
     if outcome_col:
         how[outcome_col] = per_unit
+    if denominator_col:
+        how[denominator_col] = "sum"
     units = groups.agg(how).reset_index(drop=True)
     info = {"units": len(units), "max_rows_per_unit": int(groups.size().max())}
     if outcome_col:
