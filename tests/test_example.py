@@ -25,6 +25,7 @@ def test_the_numbers_quoted_in_the_readme_come_from_the_example():
     smd = {row["covariate"]: row["smd"] for row in r["balance"]["rows"]}
     assert f"SMD {smd['prior_visits']:.2f}" in readme
     assert f"{r['srm']['p_value']:.3f}" in readme
+    assert f"The verdict is therefore `{r['verdict']['decision']}`" in readme
 
 
 ARGS = {
