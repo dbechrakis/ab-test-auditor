@@ -26,7 +26,7 @@ You can also get it from the [Agensi marketplace](https://agensi.io/skills/ab-te
 python scripts/audit.py --csv examples/example.csv --treatment-col treatment --outcome-col converted --covariates prior_visits,age
 ```
 
-On the synthetic example, the raw effect is +2.68 points (95% CI 1.43 to 3.92). Adjusted for prior visits and age it drops to +1.34 points (0.11 to 2.57). The balance check shows why: treated users had many more prior visits (SMD 0.44), because assignment in this fake test leaned on that variable. The sample ratio p-value is 0.008, which does not cross the 0.001 alarm line but is worth a look.
+On the synthetic example, the raw effect is +2.68 points (95% CI 1.43 to 3.92). Adjusted for prior visits and age it drops to +1.34 points (0.11 to 2.57). The balance check shows why: treated users had many more prior visits (SMD 0.44), because assignment in this fake test leaned on that variable. The sample ratio p-value is 0.008, which does not cross the 0.001 alarm line but is worth a look. The verdict is therefore `stop`: adjusting repairs only the differences you measured.
 
 ```
 python scripts/peeking.py --baseline-rate 0.05 --n-per-arm 20000 --looks 5,20
@@ -38,7 +38,7 @@ With no true effect, checking at every one of 20 looks and stopping at the first
 
 | Script | Purpose |
 |---|---|
-| `scripts/audit.py` | Sample ratio, balance and effect in one call |
+| `scripts/audit.py` | Sample ratio, balance and effect in one call, with a verdict: stop, check first, or read the effect |
 | `scripts/srm.py` | Sample ratio mismatch check |
 | `scripts/balance.py` | Standardized mean differences with FDR-corrected p-values |
 | `scripts/effect.py` | Raw and covariate-adjusted effect |
@@ -47,7 +47,7 @@ With no true effect, checking at every one of 20 looks and stopping at the first
 
 Every script prints JSON and exits with code 2 and a one-line error when the input is wrong.
 
-68 tests check the statistics against known answers (a fixed boundary of 1.96 at one look, a textbook sample size, bias removed by adjustment) and check that every number quoted above comes from the example file. Run them with `python -m pytest`.
+77 tests check the statistics against known answers (a fixed boundary of 1.96 at one look, a textbook sample size, bias removed by adjustment) and check that every number quoted above comes from the example file. Run them with `python -m pytest`.
 
 ## Scope
 
