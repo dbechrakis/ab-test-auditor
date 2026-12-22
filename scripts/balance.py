@@ -80,8 +80,11 @@ def main() -> None:
     parser.add_argument("--smd-threshold", type=float, default=SMD_THRESHOLD)
     args = parser.parse_args()
     covariates = common.split_columns(args.covariates)
-    df, info = common.load_frame(args.csv, [args.treatment_col, *covariates], args.dropna)
+    df, info = common.load_frame(args.csv, [args.treatment_col, *covariates], args.dropna, args.unit_col)
     common.treatment_array(df, args.treatment_col)
+    if args.unit_col:
+        df, units = common.one_row_per_unit(df, args.unit_col, args.treatment_col)
+        info.update(units)
     try:
         result = covariate_balance(df, args.treatment_col, covariates, args.alpha, args.smd_threshold)
     except ValueError as error:

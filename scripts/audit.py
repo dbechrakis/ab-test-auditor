@@ -16,6 +16,7 @@ def run_audit(
     covariates: list[str],
     expected_share: float = 0.5,
     alpha: float = 0.05,
+    one_row_per_user: bool = False,
 ) -> dict:
     t = df[treatment_col].to_numpy().astype(int)
     result = {
@@ -24,22 +25,34 @@ def run_audit(
     }
     if covariates:
         result["balance"] = covariate_balance(df, treatment_col, covariates, alpha)
-    return {"verdict": verdict(result["srm"], result["effect"], result.get("balance")), **result}
+    return {"verdict": verdict(result["srm"], result["effect"], result.get("balance"), one_row_per_user), **result}
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run the sample ratio, balance and effect checks together")
     common.add_input_args(parser)
+    common.add_per_unit_arg(parser)
     parser.add_argument("--outcome-col", required=True)
     parser.add_argument("--covariates", help="Comma-separated numeric pre-treatment columns")
     parser.add_argument("--expected-share", type=float, default=0.5)
     parser.add_argument("--alpha", type=float, default=0.05)
     args = parser.parse_args()
     covariates = common.split_columns(args.covariates)
-    df, info = common.load_frame(args.csv, [args.treatment_col, args.outcome_col, *covariates], args.dropna)
+    df, info = common.load_frame(args.csv, [args.treatment_col, args.outcome_col, *covariates], args.dropna, args.unit_col)
     common.treatment_array(df, args.treatment_col)
+    if args.unit_col:
+        df, units = common.one_row_per_unit(df, args.unit_col, args.treatment_col, args.outcome_col, args.per_unit)
+        info.update(units)
     try:
-        result = run_audit(df, args.treatment_col, args.outcome_col, covariates, args.expected_share, args.alpha)
+        result = run_audit(
+            df,
+            args.treatment_col,
+            args.outcome_col,
+            covariates,
+            args.expected_share,
+            args.alpha,
+            one_row_per_user=bool(args.unit_col),
+        )
     except ValueError as error:
         common.fail(str(error))
     result["input"] = info
