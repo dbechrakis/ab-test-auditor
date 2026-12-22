@@ -71,6 +71,59 @@ def test_a_predictive_covariate_reduces_the_variance():
     assert adjusted_effect(y, t, x.reshape(-1, 1))["variance_reduction"] > 0.5
 
 
+def experiment(seed, n=2000):
+    rng = np.random.default_rng(seed)
+    return rng, rng.integers(0, 2, n), rng.normal(size=n)
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_a_rescaled_copy_of_a_covariate_is_refused_by_name(seed):
+    rng, t, a = experiment(seed)
+    y = 0.1 * t + a + rng.normal(size=len(t))
+    with pytest.raises(ValueError, match="'b' is an exact combination"):
+        adjusted_effect(y, t, np.column_stack([a, 2 * a + 1]), names=["a", "b"])
+
+
+@pytest.mark.parametrize("seed", range(20))
+def test_a_full_set_of_dummies_is_refused_and_leaving_one_out_works(seed):
+    rng, t, a = experiment(seed)
+    dummies = np.eye(3)[rng.integers(0, 3, len(t))]
+    y = 0.1 * t + dummies @ [0.0, 1.0, 2.0] + rng.normal(size=len(t))
+    with pytest.raises(ValueError, match="'c' is an exact combination.*leave one level out"):
+        adjusted_effect(y, t, dummies, names=["a", "b", "c"])
+    kept = adjusted_effect(y, t, dummies[:, 1:])
+    assert abs(kept["adjusted_effect"] - 0.1) < 5 * kept["std_error"]
+
+
+def test_a_covariate_that_is_constant_in_one_arm_is_refused():
+    rng, t, a = experiment(0)
+    only_control = np.where(t == 0, a, 0.0)
+    with pytest.raises(ValueError, match="'z' is constant among treated rows"):
+        adjusted_effect(a, t, only_control.reshape(-1, 1), names=["z"])
+
+
+def test_the_adjusted_effect_matches_a_separate_regression_in_each_arm():
+    rng, t, a = experiment(3)
+    x = np.column_stack([a, 0.9 * a + 0.1 * rng.normal(size=len(t))])
+    y = 0.2 * t + x @ [1.0, -0.5] * (1 + t) + rng.normal(size=len(t))
+    at_mean = {}
+    for arm in (0, 1):
+        rows = t == arm
+        design = np.column_stack([np.ones(rows.sum()), x[rows] - x.mean(axis=0)])
+        at_mean[arm] = np.linalg.lstsq(design, y[rows], rcond=None)[0][0]
+    assert adjusted_effect(y, t, x)["adjusted_effect"] == pytest.approx(at_mean[1] - at_mean[0], abs=1e-10)
+
+
+def test_the_units_of_a_covariate_do_not_change_the_result():
+    rng, t, a = experiment(4)
+    b = rng.normal(size=len(t))
+    y = 0.1 * t + a + b + rng.normal(size=len(t))
+    plain = adjusted_effect(y, t, np.column_stack([a, b]))
+    scaled = adjusted_effect(y, t, np.column_stack([1e9 * a, 1e-6 * b + 5]))
+    for key in ("adjusted_effect", "std_error"):
+        assert scaled[key] == pytest.approx(plain[key], rel=1e-6)
+
+
 def test_benjamini_hochberg_matches_a_worked_example():
     p = np.array([0.01, 0.04, 0.03, 0.005])
     assert np.allclose(benjamini_hochberg(p), [0.02, 0.04, 0.04, 0.02])
