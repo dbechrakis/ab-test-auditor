@@ -145,13 +145,17 @@ def analyze(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Raw and covariate-adjusted treatment effect")
     common.add_input_args(parser)
+    common.add_per_unit_arg(parser)
     parser.add_argument("--outcome-col", required=True, help="Numeric outcome, binary or continuous")
     parser.add_argument("--covariates", help="Comma-separated numeric pre-treatment columns")
     parser.add_argument("--alpha", type=float, default=0.05)
     args = parser.parse_args()
     covariates = common.split_columns(args.covariates)
-    df, info = common.load_frame(args.csv, [args.treatment_col, args.outcome_col, *covariates], args.dropna)
+    df, info = common.load_frame(args.csv, [args.treatment_col, args.outcome_col, *covariates], args.dropna, args.unit_col)
     common.treatment_array(df, args.treatment_col)
+    if args.unit_col:
+        df, units = common.one_row_per_unit(df, args.unit_col, args.treatment_col, args.outcome_col, args.per_unit)
+        info.update(units)
     try:
         result = analyze(df, args.treatment_col, args.outcome_col, covariates, args.alpha)
     except ValueError as error:

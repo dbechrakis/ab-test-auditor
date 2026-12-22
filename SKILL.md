@@ -16,6 +16,7 @@ The statistics live in the scripts. Your job is to run them, read the output, an
 3. State the limits next to each claim. If a check fails or the data does not fit the assumptions below, say so before giving any conclusion.
 4. Do not call a result significant because a p-value is small. Check the sample ratio and the balance first. A broken assignment makes the effect meaningless.
 5. Ask the user which columns are the treatment, the outcome and the covariates. Do not guess.
+6. Ask whether one user can have several rows, for example one per visit or order. If so, use `--unit-col`. Never read an effect from rows that were counted as users.
 
 ## Requirements
 
@@ -23,7 +24,7 @@ Python 3.11 or newer with numpy, pandas and scipy. The skill does not install an
 
 ## Input
 
-One CSV file, one row per user (or per randomization unit).
+One CSV file, one row per user (or per randomization unit), or several rows per user together with a column that names the user.
 
 - A treatment column containing only 1 (treated) and 0 (control).
 - A numeric outcome column. Binary (0/1) or continuous both work for the effect check.
@@ -42,6 +43,14 @@ python scripts/audit.py --csv data.csv --treatment-col treatment --outcome-col c
 ```
 
 This runs the sample ratio check, the balance check and the effect estimates together, and starts with a `verdict`. To run them one at a time use `scripts/srm.py`, `scripts/balance.py` and `scripts/effect.py`. They take the same `--csv` and `--treatment-col` arguments.
+
+When a user can have several rows, add the column that names the user and say how the rows become one outcome:
+
+```
+python scripts/audit.py --csv visits.csv --treatment-col treatment --outcome-col converted --unit-col user_id --per-unit max
+```
+
+`max` answers "did the user convert at least once", `sum` is the user's total (orders, revenue) and `mean` is the average over the user's rows. They are different questions, so ask the user which one they mean. Every check then counts users and not rows. The scripts stop if a user has rows in both arms. A covariate is averaged over the user's rows, and any covariate that changes within a user is listed under `covariates_that_vary_within_a_unit`: ask whether it was really measured before the treatment.
 
 Use `--expected-share 0.5` to set the planned share of treated users. The default is 0.5.
 
@@ -76,8 +85,9 @@ This simulates tests with no true effect and checks the result at every look. It
 
 ## Limits to state when relevant
 
-- Treatment must be binary and assigned to individual units. Clustered or network experiments need other methods.
-- Units are assumed independent. Repeated users in several rows break the standard errors.
+- Treatment must be binary and assigned to individual units. Tests that assign whole groups (shops, cities) to an arm can use `--unit-col` with the group, but need many groups. Network experiments need other methods.
+- Users are assumed independent. Several rows per user break the standard errors unless you pass `--unit-col`.
+- A ratio of totals, such as clicks divided by page views over all users, is not covered. `--per-unit mean` gives every user the same weight, which is a different number.
 - Adjustment is only valid for covariates measured before the treatment. Never adjust for something the treatment can change.
 - The power and peeking tools assume a binary outcome and equal arm sizes in the simulation.
 - The scripts check balance with per-covariate tests only. They do not fit a model that predicts assignment.

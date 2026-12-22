@@ -36,6 +36,16 @@ With no true effect, checking at every one of 20 looks and stopping at the first
 
 ## Scripts
 
+### Several rows per user
+
+If the file has one row per visit or order, name the user column and every check counts users instead of rows:
+
+```
+python scripts/audit.py --csv visits.csv --treatment-col treatment --outcome-col converted --unit-col user_id --per-unit max
+```
+
+This matters. In 400 simulated tests with no effect (200 users, 10 visits each), counting visits as users found a "significant" difference in 29% of them. Counting users found one in 5.5%.
+
 | Script | Purpose |
 |---|---|
 | `scripts/audit.py` | Sample ratio, balance and effect in one call, with a verdict: stop, check first, or read the effect |
@@ -47,11 +57,11 @@ With no true effect, checking at every one of 20 looks and stopping at the first
 
 Every script prints JSON and exits with code 2 and a one-line error when the input is wrong.
 
-77 tests check the statistics against known answers (a fixed boundary of 1.96 at one look, a textbook sample size, bias removed by adjustment) and check that every number quoted above comes from the example file. Run them with `python -m pytest`.
+85 tests check the statistics against known answers (a fixed boundary of 1.96 at one look, a textbook sample size, bias removed by adjustment) and check that every number quoted above comes from the example file. Run them with `python -m pytest`.
 
 ## Scope
 
-Binary treatment, independent units, pre-treatment covariates. Power and peeking tools assume a binary outcome. The full list of limits is in `SKILL.md`.
+Binary treatment, independent users (repeated rows are combined with `--unit-col`), pre-treatment covariates. Power and peeking tools assume a binary outcome. The full list of limits is in `SKILL.md`.
 
 The methods are a trimmed, generalized version of the validation layer in [uplift-analyzer](https://github.com/dbechrakis/uplift-analyzer), which applies them to the Criteo uplift dataset. This skill ships no data and needs no network.
 

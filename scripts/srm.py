@@ -38,7 +38,11 @@ def main() -> None:
     parser.add_argument("--expected-share", type=float, default=0.5, help="Planned share of treated users")
     parser.add_argument("--alpha", type=float, default=0.001)
     args = parser.parse_args()
-    df, info = common.load_frame(args.csv, [args.treatment_col], args.dropna)
+    df, info = common.load_frame(args.csv, [args.treatment_col], args.dropna, args.unit_col)
+    common.treatment_array(df, args.treatment_col)
+    if args.unit_col:
+        df, units = common.one_row_per_unit(df, args.unit_col, args.treatment_col)
+        info.update(units)
     t = common.treatment_array(df, args.treatment_col)
     try:
         result = sample_ratio_check(int((t == 1).sum()), int((t == 0).sum()), args.expected_share, args.alpha)
