@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -26,16 +27,26 @@ def quoted():
 
 
 def test_the_readme_quotes_what_the_commands_print(quoted):
+    """Random draws differ between NumPy versions, so the quoted numbers may be off by the error of the simulation."""
     text, r = quoted
     c, s, b = r["clusters"], r["switchback"]["by_period_hours"], r["bandit"]["designs"]
-    assert f"{c['groups_needed_per_arm']} cities per arm" in text
-    assert f"in {c['false_positive_rate']['counting_users']:.0%} of the tests" in text
-    for hours in ("1", "12"):
-        assert f"{s[hours]['share_of_true_effect_measured']:.0%}" in text
-    assert f"{s['12']['false_positive_rate']['counting_users']:.0%} of the time" in text
-    lost = [round(b[d]["conversions_lost_to_testing"]) for d in ("equal_split", "bandit")]
-    assert f"from {lost[0]} to {lost[1]}" in text
-    assert f"{b['bandit']['false_positive_rate_if_all_arms_equal']:.0%} instead of 5%" in text
+
+    def said(pattern: str) -> list[float]:
+        found = re.search(pattern, text)
+        assert found, pattern
+        return [float(g) for g in found.groups()]
+
+    assert said(r"needs (\d+) cities per arm") == [c["groups_needed_per_arm"]]
+    percent = {
+        r"in about (\d+)% of the tests": [c["false_positive_rate"]["counting_users"]],
+        r"only about (\d+)% of the effect and 12-hour periods about (\d+)%": [s[h]["share_of_true_effect_measured"] for h in ("1", "12")],
+        r"about (\d+)% of the time with 12-hour": [s["12"]["false_positive_rate"]["counting_users"]],
+        r"in about (\d+)% instead of 5%": [b["bandit"]["false_positive_rate_if_all_arms_equal"]],
+    }
+    for pattern, values in percent.items():
+        assert said(pattern) == pytest.approx([100 * v for v in values], abs=4)
+    lost = [b[d]["conversions_lost_to_testing"] for d in ("equal_split", "bandit")]
+    assert said(r"from about (\d+) to about (\d+)") == pytest.approx(lost, abs=4)
 
 
 def test_groups_of_unrelated_users_need_about_as_many_users_as_a_plain_test():
