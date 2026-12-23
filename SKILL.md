@@ -1,6 +1,6 @@
 ---
 name: ab-test-auditor
-description: Audit an A/B test or randomized experiment from a CSV. Runs sample ratio, covariate balance, raw versus covariate-adjusted effect, sample size planning and a peeking simulation, using scripts so the numbers are computed and never guessed.
+description: Audit an A/B test or randomized experiment from a CSV. Runs sample ratio, covariate balance, raw versus covariate-adjusted effect, sample size planning, a peeking simulation and simulations of group, switchback and bandit designs, using scripts so the numbers are computed and never guessed.
 ---
 
 # AB Test Auditor
@@ -79,6 +79,20 @@ python scripts/peeking.py --baseline-rate 0.05 --n-per-arm 20000 --looks 5,20
 
 This simulates tests with no true effect and checks the result at every look. It compares five rules: one look at the end (`fixed`), a naive check at every look (`peek`), a Bonferroni correction, and the Pocock and O'Brien-Fleming group sequential boundaries. Add `--relative-lift 0.1` to see power instead of false positives. The default seed is 42, so output is reproducible. Change it with `--seed`.
 
+### 4. Choose another design when a plain A/B test does not fit
+
+Ask first why a plain test does not fit. Then run the matching simulation with the user's own numbers:
+
+```
+python scripts/designs.py clusters --baseline-rate 0.05 --relative-lift 0.1 --cluster-size 1000 --icc 0.01
+python scripts/designs.py switchback --baseline-rate 0.05 --relative-lift 0.1 --days 28 --users-per-hour 200 --period-hours 1,4,12,24
+python scripts/designs.py bandit --rates 0.05,0.055 --users 40000
+```
+
+- `clusters`: people in the same city or shop affect each other, so the whole group gets one arm. `--icc` is the share of the variation that lies between groups. Ask for past data to estimate it, and if there is none, run a low and a high value. `--clusters-per-arm` shows what a fixed number of groups can do.
+- `switchback`: everyone shares one market (prices, stock, drivers), so the whole market switches between the arms. `--carryover-half-life` is the hours until half of a switch is felt, and `--washout-hours` drops the start of each period.
+- `bandit`: losing sales during the test matters more than measuring the effect. The first rate is the current version.
+
 ## How to read the output
 
 - **Verdict.** Lead your answer with it and give its reasons.
@@ -91,9 +105,12 @@ This simulates tests with no true effect and checks the result at every look. It
 - **Effect.** The raw effect is the plain difference in means. The adjusted effect controls for the covariates you gave and is computed with a model that lets the covariate effects differ by arm, with robust standard errors. When the two disagree by more than their uncertainty, assignment probably depended on those covariates. Say so, and prefer the adjusted number only when the covariates were measured before the treatment.
 - **Peeking.** With no true effect, a rule that works keeps the rate near alpha. The naive `peek` rule does not. The simulation has Monte Carlo error, reported as `monte_carlo_se_max`.
 
+- **Other designs.** In `clusters` and `switchback`, quote the numbers under `counting_groups` or `counting_periods`. The `counting_users` numbers show the mistake, not an option. In `switchback`, weigh `share_of_true_effect_measured` against `power`: short periods have more of them but miss part of the effect. In `bandit`, give both sides: fewer `conversions_lost_to_testing`, and a worse `interval_covers_true_lift` and false positive rate.
+
 ## Limits to state when relevant
 
-- Treatment must be binary and assigned to individual units. Tests that assign whole groups (shops, cities) to an arm can use `--unit-col` with the group, but need many groups. Network experiments need other methods.
+- The design simulations answer "if the world looks like this". Their inputs (ICC, carry-over, market noise, rates) are assumptions, so name them next to every number. Groups are equal in size, a switchback has one market with no time-of-day pattern, and the bandit is Thompson sampling with rates that do not change over time.
+- Treatment must be binary and assigned to individual units. Tests that assign whole groups (shops, cities) to an arm can use `--unit-col` with the group, but need many groups. `scripts/designs.py clusters` plans such a test. Network experiments need other methods.
 - Users are assumed independent. Several rows per user break the standard errors unless you pass `--unit-col`.
 - `--denominator-col` and `--per-unit mean` answer different questions. The first weighs users by how much they did, the second gives every user the same weight.
 - Adjustment is only valid for covariates measured before the treatment. Never adjust for something the treatment can change.
