@@ -57,7 +57,7 @@ The standard error comes from the delta method, over users. In simulated tests w
 
 ### When a plain A/B test does not fit
 
-Three simulations show what another design costs before anyone runs it.
+Three simulations show what another design costs before anyone runs it. The numbers move by a point or two between NumPy versions.
 
 **Whole cities or shops.** If people in the same city affect each other, the city has to be the unit:
 
@@ -65,7 +65,7 @@ Three simulations show what another design costs before anyone runs it.
 python scripts/designs.py clusters --baseline-rate 0.05 --relative-lift 0.1 --cluster-size 1000 --icc 0.01
 ```
 
-This needs 345 cities per arm. If the cities are ignored and users are counted, a test with no effect looks "significant" in 56% of the tests.
+This needs 345 cities per arm. If the cities are ignored and users are counted, a test with no effect looks "significant" in about 56% of the tests.
 
 **One shared market.** When every buyer sees the same prices or stock, the whole market can switch between the versions over time:
 
@@ -73,7 +73,7 @@ This needs 345 cities per arm. If the cities are ignored and users are counted, 
 python scripts/designs.py switchback --baseline-rate 0.05 --relative-lift 0.1 --days 28 --users-per-hour 200
 ```
 
-If half of a switch takes an hour to be felt, one-hour periods measure only 38% of the effect and 12-hour periods 88%. Counting users instead of periods raises a false alarm 25% of the time with 12-hour periods.
+If half of a switch takes an hour to be felt, one-hour periods measure only about 38% of the effect and 12-hour periods about 88%. Counting users instead of periods raises a false alarm about 25% of the time with 12-hour periods.
 
 **Losing sales during the test hurts.** A bandit moves traffic to the version that is winning:
 
@@ -81,7 +81,7 @@ If half of a switch takes an hour to be felt, one-hour periods measure only 38% 
 python scripts/designs.py bandit --rates 0.05,0.055 --users 40000
 ```
 
-It cuts the conversions lost during the test from 100 to 38. The price is the measurement: with no real difference, an ordinary significance test on its data finds one in 13% instead of 5%. Use a bandit to earn, and an equal split to learn.
+It cuts the conversions lost during the test from about 100 to about 37. The price is the measurement: with no real difference, an ordinary significance test on its data finds one in about 13% instead of 5%. Use a bandit to earn, and an equal split to learn.
 
 | Script | Purpose |
 |---|---|
