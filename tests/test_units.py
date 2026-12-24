@@ -94,4 +94,4 @@ def test_counting_rows_as_users_invents_effects_and_counting_users_does_not():
         by_row += raw_effect(frame["converted"].to_numpy(), frame["treatment"].to_numpy())["p_value"] < 0.05
         units, _ = one_row_per_unit(frame, "user", "treatment", "converted", "mean")
         by_user += raw_effect(units["converted"].to_numpy(), units["treatment"].to_numpy())["p_value"] < 0.05
-    assert by_row == 116 and by_user == 22  # the 29% and 5.5% in the README
+    assert by_row == 116 and by_user == 22  # the 29% and 5.5% in the README and docs/guide.md

@@ -64,7 +64,7 @@ def test_page_views_counted_as_users_invent_effects():
         frame = sessions(rng)
         clicked = np.concatenate([np.repeat([1, 0], [c, v - c]) for c, v in zip(frame["clicks"], frame["views"])])
         found += raw_effect(clicked, np.repeat(frame["treatment"].to_numpy(), frame["views"]))["p_value"] < 0.05
-    assert 170 <= found <= 195  # the 45% in the README
+    assert 170 <= found <= 195  # the 45% in docs/guide.md
 
 
 def test_the_ratio_over_users_keeps_the_planned_false_positive_rate():
@@ -73,7 +73,7 @@ def test_the_ratio_over_users_keeps_the_planned_false_positive_rate():
     found = 0
     for _ in range(4000):
         found += analyze(sessions(rng), "treatment", "clicks", [], denominator_col="views")["raw"]["p_value"] < 0.05
-    assert found == 213  # the 5.3% in the README
+    assert found == 213  # the 5.3% in docs/guide.md
 
 
 def test_the_command_line_sums_a_users_rows(tmp_path):

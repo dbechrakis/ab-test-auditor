@@ -24,7 +24,9 @@ def test_the_numbers_quoted_in_the_readme_come_from_the_example():
     assert f"{adj['ci_low'] * 100:.2f} to {adj['ci_high'] * 100:.2f}" in readme
     smd = {row["covariate"]: row["smd"] for row in r["balance"]["rows"]}
     assert f"SMD {smd['prior_visits']:.2f}" in readme
-    assert f"{r['srm']['p_value']:.3f}" in readme
+    assert f"p = {r['srm']['p_value']:.4f}" in readme
+    for reason in r["verdict"]["reasons"]:
+        assert reason in readme
     assert f"The verdict is therefore `{r['verdict']['decision']}`" in readme
 
 

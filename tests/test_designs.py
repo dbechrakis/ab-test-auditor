@@ -20,13 +20,13 @@ def run(*args: str) -> dict:
 
 @pytest.fixture(scope="module")
 def quoted():
-    """The three commands of the README, as they are written there."""
-    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    """The three commands of docs/guide.md, as they are written there."""
+    text = (ROOT / "docs" / "guide.md").read_text(encoding="utf-8")
     lines = [line.split("designs.py ")[1].split() for line in text.splitlines() if line.startswith("python scripts/designs.py")]
     return text, {line[0]: run(*line) for line in lines}
 
 
-def test_the_readme_quotes_what_the_commands_print(quoted):
+def test_the_guide_quotes_what_the_commands_print(quoted):
     """Random draws differ between NumPy versions, so the quoted numbers may be off by the error of the simulation."""
     text, r = quoted
     c, s, b = r["clusters"], r["switchback"]["by_period_hours"], r["bandit"]["designs"]
